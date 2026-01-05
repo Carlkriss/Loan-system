@@ -1,0 +1,25 @@
+.availability-page .availability-header {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.availability-page .search-input {
+  flex: 1;
+  min-width: 200px;
+}
+
+@media (max-width: 480px) {
+  .availability-page .availability-header {
+    flex-direction: column;
+  }
+
+  .availability-page .search-input {
+    width: 100%;
+  }
+
+  .availability-page .btn-secondary {
+    width: 100%;
+  }
+}

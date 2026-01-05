@@ -1,0 +1,24 @@
+{
+  "name": "loans-api",
+  "version": "1.0.0",
+  "description": "Loans API for Campus Device Loan System",
+  "main": "src/functions/*.js",
+  "scripts": {
+    "start": "func start",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:concurrency": "node src/tests/concurrency.test.manual.js"
+  },
+  "dependencies": {
+    "@azure/cosmos": "^4.0.0",
+    "@azure/functions": "^4.0.0",
+    "applicationinsights": "^2.9.5",
+    "dotenv": "^16.3.1",
+    "jsonwebtoken": "^9.0.3",
+    "jwks-rsa": "^3.2.0",
+    "uuid": "^9.0.1"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
+  }
+}

@@ -1,0 +1,261 @@
+# CD Pipeline - Continuous Deployment
+# Deploys to Azure on successful CI
+# Includes environment gates for staging and production
+
+name: CD
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+env:
+  NODE_VERSION: '20.x'
+  AZURE_FUNCTIONAPP_PACKAGE_PATH: '.'
+
+jobs:
+  # ============================================
+  # Deploy to Test Environment (Auto)
+  # ============================================
+  deploy-test:
+    name: Deploy to Test
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    environment:
+      name: test
+      url: ${{ steps.deploy-frontend.outputs.static_web_app_url }}
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # Download artifacts from CI workflow
+      - name: Download frontend artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend/dist
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # Deploy Frontend to Azure Static Web Apps
+      - name: Deploy Frontend to Azure Static Web Apps
+        id: deploy-frontend
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_TEST }}
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          action: "upload"
+          app_location: "frontend/dist"
+          skip_app_build: true
+          skip_api_build: true
+
+      # Deploy Devices API to Azure Functions
+      - name: Install Devices API dependencies
+        working-directory: devices-api
+        run: npm ci --omit=dev
+
+      - name: Deploy Devices API to Azure Functions
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ vars.DEVICES_API_APP_NAME_TEST }}
+          package: devices-api
+          publish-profile: ${{ secrets.AZURE_FUNCTIONAPP_PUBLISH_PROFILE_DEVICES_TEST }}
+
+      # Deploy Loans API to Azure Functions
+      - name: Install Loans API dependencies
+        working-directory: loans-api
+        run: npm ci --omit=dev
+
+      - name: Deploy Loans API to Azure Functions
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ vars.LOANS_API_APP_NAME_TEST }}
+          package: loans-api
+          publish-profile: ${{ secrets.AZURE_FUNCTIONAPP_PUBLISH_PROFILE_LOANS_TEST }}
+
+      # Health check
+      - name: Verify Deployment
+        run: |
+          echo "🔍 Running health checks..."
+          
+          # Wait for deployment to stabilize
+          sleep 30
+          
+          # Check Devices API health
+          DEVICES_HEALTH=$(curl -s -o /dev/null -w "%{http_code}" "${{ vars.DEVICES_API_URL_TEST }}/health" || echo "000")
+          echo "Devices API Health: $DEVICES_HEALTH"
+          
+          # Check Loans API health
+          LOANS_HEALTH=$(curl -s -o /dev/null -w "%{http_code}" "${{ vars.LOANS_API_URL_TEST }}/health" || echo "000")
+          echo "Loans API Health: $LOANS_HEALTH"
+          
+          if [ "$DEVICES_HEALTH" != "200" ] || [ "$LOANS_HEALTH" != "200" ]; then
+            echo "⚠️ Warning: Health checks incomplete (APIs may still be warming up)"
+          else
+            echo "✅ All health checks passed!"
+          fi
+
+  # ============================================
+  # Deploy to Staging Environment (Manual Approval)
+  # ============================================
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    needs: [deploy-test]
+    environment:
+      name: staging
+      url: ${{ steps.deploy-frontend.outputs.static_web_app_url }}
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # Build Frontend with staging config
+      - name: Install Frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build Frontend
+        working-directory: frontend
+        run: npm run build
+        env:
+          VITE_AUTH0_DOMAIN: ${{ vars.AUTH0_DOMAIN }}
+          VITE_AUTH0_CLIENT_ID: ${{ vars.AUTH0_CLIENT_ID }}
+          VITE_AUTH0_AUDIENCE: ${{ vars.AUTH0_AUDIENCE }}
+          VITE_DEVICES_API_URL: ${{ vars.DEVICES_API_URL_STAGING }}
+          VITE_LOANS_API_URL: ${{ vars.LOANS_API_URL_STAGING }}
+
+      # Deploy Frontend
+      - name: Deploy Frontend to Azure Static Web Apps
+        id: deploy-frontend
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_STAGING }}
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          action: "upload"
+          app_location: "frontend/dist"
+          skip_app_build: true
+
+      # Deploy APIs
+      - name: Install Devices API dependencies
+        working-directory: devices-api
+        run: npm ci --omit=dev
+
+      - name: Deploy Devices API
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ vars.DEVICES_API_APP_NAME_STAGING }}
+          package: devices-api
+          publish-profile: ${{ secrets.AZURE_FUNCTIONAPP_PUBLISH_PROFILE_DEVICES_STAGING }}
+
+      - name: Install Loans API dependencies
+        working-directory: loans-api
+        run: npm ci --omit=dev
+
+      - name: Deploy Loans API
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ vars.LOANS_API_APP_NAME_STAGING }}
+          package: loans-api
+          publish-profile: ${{ secrets.AZURE_FUNCTIONAPP_PUBLISH_PROFILE_LOANS_STAGING }}
+
+  # ============================================
+  # Deploy to Production Environment (Manual Approval)
+  # ============================================
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: [deploy-staging]
+    environment:
+      name: production
+      url: ${{ steps.deploy-frontend.outputs.static_web_app_url }}
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # Build Frontend with production config
+      - name: Install Frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build Frontend
+        working-directory: frontend
+        run: npm run build
+        env:
+          VITE_AUTH0_DOMAIN: ${{ vars.AUTH0_DOMAIN }}
+          VITE_AUTH0_CLIENT_ID: ${{ vars.AUTH0_CLIENT_ID }}
+          VITE_AUTH0_AUDIENCE: ${{ vars.AUTH0_AUDIENCE }}
+          VITE_DEVICES_API_URL: ${{ vars.DEVICES_API_URL_PRODUCTION }}
+          VITE_LOANS_API_URL: ${{ vars.LOANS_API_URL_PRODUCTION }}
+
+      # Deploy Frontend
+      - name: Deploy Frontend to Azure Static Web Apps
+        id: deploy-frontend
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_PRODUCTION }}
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          action: "upload"
+          app_location: "frontend/dist"
+          skip_app_build: true
+
+      # Deploy APIs
+      - name: Install Devices API dependencies
+        working-directory: devices-api
+        run: npm ci --omit=dev
+
+      - name: Deploy Devices API
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ vars.DEVICES_API_APP_NAME_PRODUCTION }}
+          package: devices-api
+          publish-profile: ${{ secrets.AZURE_FUNCTIONAPP_PUBLISH_PROFILE_DEVICES_PRODUCTION }}
+
+      - name: Install Loans API dependencies
+        working-directory: loans-api
+        run: npm ci --omit=dev
+
+      - name: Deploy Loans API
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ vars.LOANS_API_APP_NAME_PRODUCTION }}
+          package: loans-api
+          publish-profile: ${{ secrets.AZURE_FUNCTIONAPP_PUBLISH_PROFILE_LOANS_PRODUCTION }}
+
+      # Production verification
+      - name: Verify Production Deployment
+        run: |
+          echo "🚀 Production deployment complete!"
+          echo "🔍 Running production health checks..."
+          
+          sleep 30
+          
+          DEVICES_HEALTH=$(curl -s -o /dev/null -w "%{http_code}" "${{ vars.DEVICES_API_URL_PRODUCTION }}/health" || echo "000")
+          LOANS_HEALTH=$(curl -s -o /dev/null -w "%{http_code}" "${{ vars.LOANS_API_URL_PRODUCTION }}/health" || echo "000")
+          
+          echo "Devices API: $DEVICES_HEALTH"
+          echo "Loans API: $LOANS_HEALTH"
+          
+          if [ "$DEVICES_HEALTH" = "200" ] && [ "$LOANS_HEALTH" = "200" ]; then
+            echo "✅ Production is healthy!"
+          else
+            echo "⚠️ Health check warning - please verify manually"
+          fi

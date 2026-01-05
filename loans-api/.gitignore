@@ -1,0 +1,26 @@
+# Environment variables
+.env
+.env.local
+local.settings.json
+
+# Dependencies
+node_modules
+package-lock.json
+
+# Logs
+*.log
+
+# Azure Functions
+bin
+obj
+.azurite
+__blobstorage__
+__queuestorage__
+__azurite_db*__
+
+# VS Code
+.vscode
+
+# OS files
+.DS_Store
+Thumbs.db

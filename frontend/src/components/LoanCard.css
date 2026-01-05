@@ -1,0 +1,126 @@
+.loan-card {
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  padding: 16px;
+  border-left: 4px solid #0066cc;
+}
+
+.loan-card.overdue {
+  border-left-color: #dc3545;
+  background-color: #fff8f8;
+}
+
+.loan-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #eee;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.loan-device-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.loan-device-name {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1a1a1a;
+  margin: 0;
+  word-break: break-word;
+}
+
+.loan-id {
+  font-size: 11px;
+  color: #888;
+  font-family: monospace;
+}
+
+.loan-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.loan-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.detail-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #666;
+  text-transform: uppercase;
+}
+
+.detail-value {
+  font-size: 13px;
+  color: #333;
+  word-break: break-word;
+}
+
+.detail-value.overdue-text {
+  color: #dc3545;
+  font-weight: 500;
+}
+
+.overdue-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 5px;
+  background-color: #dc3545;
+  color: white;
+  font-size: 9px;
+  font-weight: 600;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+.loan-card-actions {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #eee;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.loan-card-actions .btn {
+  flex: 1;
+  min-width: 120px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+
+@media (max-width: 480px) {
+  .loan-card {
+    padding: 14px;
+  }
+
+  .loan-card-header {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .loan-details {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .loan-card-actions {
+    flex-direction: column;
+  }
+
+  .loan-card-actions .btn {
+    width: 100%;
+  }
+}

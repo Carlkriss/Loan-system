@@ -1,0 +1,16 @@
+{
+  "name": "campus-device-loan-system",
+  "version": "1.0.0",
+  "description": "Campus Device Loan System - Root workspace",
+  "scripts": {
+    "test-cosmos": "node test-cosmos-connection.js",
+    "seed-data": "node seed-cosmos-data.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@azure/cosmos": "^4.0.0",
+    "dotenv": "^16.3.1"
+  }
+}
